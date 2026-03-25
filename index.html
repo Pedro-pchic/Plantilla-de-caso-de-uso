@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>UC-005 · Rechazo de Compra por Tarjeta de Crédito</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,600;1,300&display=swap" rel="stylesheet"/>
+
+<style>
+  :root {
+    --ink:       #0d1117;
+    --ink-soft:  #3a3f4b;
+    --rule:      #c8cdd8;
+    --accent:    #1a56cc;
+    --accent2:   #c0392b;
+    --bg:        #f0f2f5;
+    --paper:     #ffffff;
+    --mono:      'IBM Plex Mono', monospace;
+    --sans:      'IBM Plex Sans', sans-serif;
+    --serif:     'Playfair Display', serif;
+    --shadow:    0 4px 24px rgba(0,0,0,.13);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    font-family: var(--sans);
+    color: var(--ink);
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* ── Toolbar ── */
+  #toolbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    background: var(--ink);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 28px; gap: 12px;
+  }
+  #toolbar .brand {
+    font-family: var(--mono); font-size: .7rem; letter-spacing: .12em;
+    color: #8899bb; text-transform: uppercase;
+  }
+  #toolbar .brand span { color: #fff; }
+  #toolbar .brand .badge-rej {
+    display: inline-block; background: var(--accent2);
+    color: #fff; padding: 2px 9px; border-radius: 2px;
+    font-size: .62rem; letter-spacing: .06em; margin-left: 8px;
+    vertical-align: middle;
+  }
+  #toolbar .actions { display: flex; gap: 10px; }
+  #toolbar button {
+    font-family: var(--mono); font-size: .72rem; letter-spacing: .08em;
+    padding: 6px 18px; border: none; border-radius: 3px; cursor: pointer;
+    text-transform: uppercase; transition: opacity .15s;
+  }
+  #toolbar button:hover { opacity: .85; }
+  #btn-pdf   { background: var(--accent2); color: #fff; }
+  #btn-reset { background: #2a3040; color: #aab; }
+
+  /* ── Document wrapper ── */
+  #doc {
+    max-width: 900px;
+    margin: 80px auto 60px;
+    background: var(--paper);
+    box-shadow: var(--shadow);
+    border-top: 5px solid var(--accent2);
+    padding: 48px 56px 60px;
+    position: relative;
+  }
+
+  /* Corner ribbon */
+  #doc::before {
+    content: 'RECHAZO';
+    position: absolute; top: 14px; right: -30px;
+    background: var(--accent2); color: #fff;
+    font-family: var(--mono); font-size: .55rem; letter-spacing: .16em;
+    padding: 4px 36px; transform: rotate(45deg);
+    transform-origin: center;
+  }
+
+  /* ── Document header ── */
+  .doc-header {
+    display: grid; grid-template-columns: 1fr auto;
+    align-items: start; gap: 16px;
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 20px; margin-bottom: 32px;
+  }
+  .doc-header h1 {
+    font-family: var(--serif); font-size: 1.75rem; line-height: 1.15;
+    color: var(--ink);
+  }
+  .doc-header h1 small {
+    display: block; font-family: var(--mono);
+    font-size: .6rem; letter-spacing: .14em;
+    color: var(--accent2); text-transform: uppercase;
+    margin-bottom: 5px; font-weight: 400;
+  }
+  .doc-header h1 .subtitle {
+    display: block; font-family: var(--sans);
+    font-size: .95rem; font-weight: 300; color: var(--ink-soft);
+    margin-top: 5px;
+  }
+  .doc-meta {
+    text-align: right; font-family: var(--mono);
+    font-size: .68rem; color: var(--ink-soft); line-height: 2;
+  }
+  .uc-id {
+    display: inline-block; background: var(--accent2);
+    color: #fff; padding: 4px 12px; font-size: .78rem;
+    border-radius: 2px; letter-spacing: .08em; margin-bottom: 4px;
+  }
+
+  /* ── Section labels ── */
+  .section-label {
+    font-family: var(--mono); font-size: .6rem;
+    letter-spacing: .18em; text-transform: uppercase;
+    color: var(--accent2); margin-bottom: 8px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: var(--rule); }
+
+  /* ── Grids ── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 26px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 26px; }
+  .full   { margin-bottom: 26px; }
+
+  /* ── Fields ── */
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label {
+    font-family: var(--mono); font-size: .6rem; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--ink-soft);
+  }
+  .field .val {
+    font-family: var(--sans); font-size: .9rem; color: var(--ink);
+    border-bottom: 1.5px solid var(--rule);
+    padding: 6px 2px; line-height: 1.5; min-height: 32px;
+  }
+  .field .val.multi { min-height: 60px; }
+  .field .val.accent { color: var(--accent); font-weight: 600; }
+
+  /* status badge */
+  .status-badge {
+    display: inline-block; padding: 3px 12px; border-radius: 2px;
+    font-family: var(--mono); font-size: .68rem; letter-spacing: .08em;
+    font-weight: 600; text-transform: uppercase;
+  }
+  .status-aprobado { background: #e6f4ea; color: #1a7a3a; border: 1px solid #a8d5b5; }
+  .status-alta     { background: #fdecea; color: var(--accent2); border: 1px solid #f5b8b4; }
+  .status-medio    { background: #fff3e0; color: #b35f00; border: 1px solid #f5c97a; }
+
+  /* ── Actor cards ── */
+  .actors-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(170px,1fr));
+    gap: 12px; margin-bottom: 26px;
+  }
+  .actor-card {
+    border: 1.5px solid var(--rule); border-radius: 4px;
+    padding: 12px 14px;
+  }
+  .actor-type {
+    font-family: var(--mono); font-size: .57rem; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--accent2); margin-bottom: 4px;
+  }
+  .actor-name {
+    font-family: var(--sans); font-size: .88rem; color: var(--ink); font-weight: 500;
+  }
+  .actor-desc {
+    font-family: var(--sans); font-size: .77rem; color: var(--ink-soft);
+    margin-top: 3px; line-height: 1.4;
+  }
+
+  /* ── Flow table ── */
+  .flow-table {
+    width: 100%; border-collapse: collapse; margin-bottom: 8px;
+    font-size: .875rem;
+  }
+  .flow-table thead tr { background: var(--ink); color: #fff; }
+  .flow-table thead th {
+    font-family: var(--mono); font-size: .58rem; letter-spacing: .12em;
+    text-transform: uppercase; padding: 9px 12px; text-align: left; font-weight: 600;
+  }
+  .flow-table tbody tr { border-bottom: 1px solid var(--rule); }
+  .flow-table tbody tr:nth-child(even) { background: #f8f9fc; }
+  .flow-table tbody td { padding: 9px 12px; vertical-align: top; }
+  .flow-table tbody td:first-child {
+    font-family: var(--mono); font-size: .75rem; color: var(--accent2);
+    font-weight: 700; text-align: center; width: 40px; white-space: nowrap;
+  }
+  .flow-table .who {
+    width: 130px; font-family: var(--mono); font-size: .72rem;
+    color: var(--accent); font-weight: 600;
+  }
+  .flow-table .alt-cond {
+    width: 200px; font-style: italic; color: var(--ink-soft);
+  }
+
+  /* Highlight row */
+  .row-key { background: #fff8f8 !important; }
+  .row-key td:first-child { color: var(--accent2) !important; }
+
+  /* ── Relations pills ── */
+  .rel-pill {
+    display: inline-block; background: #eef2ff;
+    border: 1px solid #c0ccee; border-radius: 12px;
+    font-family: var(--mono); font-size: .68rem;
+    color: var(--accent); padding: 3px 11px; margin: 2px 4px 2px 0;
+    letter-spacing: .04em;
+  }
+  .rel-pill.ext { background: #fff3f3; border-color: #f5c0c0; color: var(--accent2); }
+
+  /* ── Sig row ── */
+  .sig-row {
+    display: grid; grid-template-columns: 1fr 1fr 1fr;
+    gap: 32px; margin-top: 40px; padding-top: 28px;
+    border-top: 1.5px solid var(--rule);
+  }
+  .sig-block { display: flex; flex-direction: column; gap: 8px; }
+  .sig-line  { border-bottom: 1.5px solid var(--ink); height: 38px; }
+  .sig-label {
+    font-family: var(--mono); font-size: .58rem;
+    letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft);
+  }
+
+  /* ── Footer ── */
+  .doc-footer {
+    margin-top: 36px; display: flex; justify-content: space-between;
+    align-items: center; font-family: var(--mono); font-size: .6rem; color: #aaa;
+    border-top: 1px solid var(--rule); padding-top: 14px;
+  }
+
+  /* ── Info box ── */
+  .info-box {
+    background: #fff8f3; border-left: 4px solid var(--accent2);
+    border-radius: 0 4px 4px 0; padding: 12px 16px;
+    margin-bottom: 26px;
+    font-family: var(--sans); font-size: .855rem; color: var(--ink-soft);
+    line-height: 1.6;
+  }
+  .info-box strong { color: var(--accent2); }
+
+  /* ── Print ── */
+  @media print {
+    body { background: #fff; }
+    #toolbar { display: none !important; }
+    #doc { margin: 0; box-shadow: none; padding: 32px 40px 48px; border-top: 5px solid var(--accent2); }
+    #doc::before { display: none; }
+    @page { margin: 12mm 10mm; size: A4 portrait; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── Toolbar ── -->
+<div id="toolbar">
+  <div class="brand">
+    <span>Caso de Uso</span> · Sistema de Procesamiento de Pagos
+    <span class="badge-rej">Rechazo de Compra</span>
+  </div>
+  <div class="actions">
+    <button id="btn-reset">↺ Nueva versión</button>
+    <button id="btn-pdf">⬇ Exportar PDF</button>
+  </div>
+</div>
+
+<!-- ── Document ── -->
+<div id="doc">
+
+  <!-- Header -->
+  <div class="doc-header">
+    <div>
+      <h1>
+        <small>Sistema de Gestión de Tarjetas de Crédito</small>
+        Gestionar Rechazo de Compra<br/>
+        <span class="subtitle">Procesamiento de transacciones denegadas por la entidad emisora</span>
+      </h1>
+    </div>
+    <div class="doc-meta">
+      <div class="uc-id">UC-005</div><br/>
+      Módulo: <strong>Pagos</strong><br/>
+      Versión: <strong>1.2</strong><br/>
+      Fecha: <strong id="hdr-date"></strong><br/>
+      <span class="status-badge status-aprobado">Aprobado</span>
+    </div>
+  </div>
+
+  <!-- ── 1. Identificación ── -->
+  <div class="section-label">1 · Identificación general</div>
+  <div class="grid-2">
+    <div class="field">
+      <label>Nombre del Caso de Uso</label>
+      <div class="val accent">Gestionar Rechazo de Compra por Tarjeta de Crédito</div>
+    </div>
+    <div class="field">
+      <label>Sistema / Módulo</label>
+      <div class="val">Sistema de Procesamiento de Pagos (SPP) · Módulo de Autorización</div>
+    </div>
+  </div>
+  <div class="grid-3">
+    <div class="field">
+      <label>Autor / Analista</label>
+      <div class="val">Analista de Sistemas</div>
+    </div>
+    <div class="field">
+      <label>Fecha de creación</label>
+      <div class="val" id="f-creacion"></div>
+    </div>
+    <div class="field">
+      <label>Última revisión</label>
+      <div class="val" id="f-revision"></div>
+    </div>
+  </div>
+
+  <!-- ── 2. Clasificación ── -->
+  <div class="section-label">2 · Clasificación</div>
+  <div class="grid-3" style="margin-bottom:26px;">
+    <div class="field">
+      <label>Prioridad</label>
+      <div class="val"><span class="status-badge status-alta">Alta</span></div>
+    </div>
+    <div class="field">
+      <label>Estado</label>
+      <div class="val"><span class="status-badge status-aprobado">Aprobado</span></div>
+    </div>
+    <div class="field">
+      <label>Nivel de abstracción</label>
+      <div class="val">Sistema (esencial)</div>
+    </div>
+  </div>
+
+  <!-- ── 3. Descripción ── -->
+  <div class="section-label">3 · Descripción general</div>
+  <div class="full">
+    <div class="info-box">
+      <strong>Objetivo:</strong> Describir el proceso que sigue el Sistema de Procesamiento de Pagos (SPP) cuando la entidad emisora de una tarjeta de crédito rechaza una transacción de compra solicitada por un cliente en un comercio afiliado. El caso de uso cubre la notificación al cliente, el registro del evento, la generación del comprobante de rechazo y las opciones de reintento disponibles.
+    </div>
+  </div>
+
+  <!-- ── 4. Actores ── -->
+  <div class="section-label">4 · Actores involucrados</div>
+  <div class="actors-grid">
+    <div class="actor-card">
+      <div class="actor-type">Actor primario</div>
+      <div class="actor-name">Cliente / Tarjetahabiente</div>
+      <div class="actor-desc">Persona que intenta realizar una compra con su tarjeta de crédito.</div>
+    </div>
+    <div class="actor-card">
+      <div class="actor-type">Actor secundario</div>
+      <div class="actor-name">Cajero / Comercio</div>
+      <div class="actor-desc">Operador del punto de venta (POS) que procesa la transacción.</div>
+    </div>
+    <div class="actor-card">
+      <div class="actor-type">Sistema externo</div>
+      <div class="actor-name">Entidad Emisora (Banco)</div>
+      <div class="actor-desc">Banco o institución financiera que emitió la tarjeta y autoriza/deniega la transacción.</div>
+    </div>
+    <div class="actor-card">
+      <div class="actor-type">Sistema externo</div>
+      <div class="actor-name">Red de Pagos (VISA / MC)</div>
+      <div class="actor-desc">Red interbancaria que enruta la solicitud de autorización entre el comercio y el banco emisor.</div>
+    </div>
+    <div class="actor-card">
+      <div class="actor-type">Sistema interno</div>
+      <div class="actor-name">Terminal POS</div>
+      <div class="actor-desc">Dispositivo físico o virtual donde se realiza la transacción en el comercio.</div>
+    </div>
+    <div class="actor-card">
+      <div class="actor-type">Beneficiario</div>
+      <div class="actor-name">Área de Riesgo / Fraude</div>
+      <div class="actor-desc">Equipo interno que analiza patrones de rechazos repetidos para prevención de fraude.</div>
+    </div>
+  </div>
+
+  <!-- ── 5. Condiciones ── -->
+  <div class="section-label">5 · Condiciones</div>
+  <div class="grid-2">
+    <div class="field">
+      <label>Precondiciones</label>
+      <div class="val multi">
+        1. El cliente posee una tarjeta de crédito activa en el sistema.<br/>
+        2. El comercio está afiliado a la red de pagos y tiene un terminal POS operativo.<br/>
+        3. El cliente ha presentado su tarjeta para pagar un monto determinado.<br/>
+        4. La terminal POS ha enviado la solicitud de autorización a la red de pagos.
+      </div>
+    </div>
+    <div class="field">
+      <label>Postcondiciones</label>
+      <div class="val multi">
+        1. La transacción queda registrada como "Rechazada" en el sistema con código de respuesta y motivo.<br/>
+        2. Se emite un comprobante de rechazo al cliente y al comercio.<br/>
+        3. Se genera una notificación interna para el área de riesgo si aplica umbral de alertas.<br/>
+        4. El saldo disponible del cliente permanece sin cambios.
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 6. Flujo Principal ── -->
+  <div class="section-label">6 · Flujo principal (curso normal de rechazo)</div>
+  <table class="flow-table">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Actor / Sistema</th>
+        <th>Acción / Respuesta</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>1</td>
+        <td class="who">Cliente</td>
+        <td>Presenta su tarjeta de crédito en el terminal POS del comercio e indica el monto de la compra.</td>
+      </tr>
+      <tr>
+        <td>2</td>
+        <td class="who">Terminal POS</td>
+        <td>Lee los datos de la tarjeta (banda magnética, chip o NFC) y genera una solicitud de autorización con: número de tarjeta enmascarado, monto, moneda, código de comercio y fecha/hora.</td>
+      </tr>
+      <tr>
+        <td>3</td>
+        <td class="who">Red de Pagos</td>
+        <td>Recibe la solicitud y la enruta al banco emisor correspondiente según el BIN (Bank Identification Number) de la tarjeta.</td>
+      </tr>
+      <tr class="row-key">
+        <td>4</td>
+        <td class="who">Banco Emisor</td>
+        <td>Evalúa la solicitud verificando: saldo disponible, límite de crédito, estado de la cuenta, restricciones geográficas y reglas antifraude. <strong>Determina el rechazo</strong> y devuelve código de respuesta negativo (ej. 05 – No autorizada, 51 – Fondos insuficientes, 62 – Tarjeta restringida).</td>
+      </tr>
+      <tr class="row-key">
+        <td>5</td>
+        <td class="who">Red de Pagos</td>
+        <td>Retransmite la respuesta de rechazo con el código y mensaje hacia el terminal POS del comercio.</td>
+      </tr>
+      <tr class="row-key">
+        <td>6</td>
+        <td class="who">Terminal POS</td>
+        <td>Recibe el código de rechazo, muestra en pantalla el mensaje correspondiente ("Transacción no autorizada") e imprime o envía digitalmente el comprobante de rechazo al cliente y al cajero.</td>
+      </tr>
+      <tr>
+        <td>7</td>
+        <td class="who">Cajero / Comercio</td>
+        <td>Informa verbalmente al cliente del rechazo, entrega el comprobante impreso y ofrece métodos de pago alternativos (otra tarjeta, efectivo, transferencia).</td>
+      </tr>
+      <tr>
+        <td>8</td>
+        <td class="who">SPP</td>
+        <td>Registra la transacción rechazada en el log de auditoría con todos los datos: ID transacción, código de rechazo, monto, comercio, timestamp y número de intentos acumulados del cliente en las últimas 24 h.</td>
+      </tr>
+      <tr>
+        <td>9</td>
+        <td class="who">SPP</td>
+        <td>Evalúa si el número de rechazos del tarjetahabiente supera el umbral de alerta configurado (ej. ≥ 3 rechazos en 1 hora). Si es así, escala notificación al área de Riesgo y Fraude.</td>
+      </tr>
+      <tr>
+        <td>10</td>
+        <td class="who">Cliente</td>
+        <td>Decide si intenta con otro medio de pago o abandona la transacción. El caso de uso finaliza.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- ── 7. Flujos Alternativos ── -->
+  <div style="height:10px"></div>
+  <div class="section-label">7 · Flujos alternativos y de excepción</div>
+  <table class="flow-table">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Condición / Evento que desencadena el flujo</th>
+        <th>Acción alternativa / Manejo del sistema</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>A1</td>
+        <td class="alt-cond">Fondos insuficientes (código 51)</td>
+        <td>El sistema muestra "Fondos insuficientes". Se ofrece al cliente la opción de pago parcial si el comercio lo admite, o uso de otra tarjeta. Se registra el intento fallido.</td>
+      </tr>
+      <tr>
+        <td>A2</td>
+        <td class="alt-cond">Tarjeta bloqueada / extraviada (código 41, 43)</td>
+        <td>El sistema muestra "Tarjeta no válida – Contacte a su banco". El terminal puede solicitar retención de la tarjeta si la red lo indica. Se notifica inmediatamente al banco emisor y al área de seguridad.</td>
+      </tr>
+      <tr>
+        <td>A3</td>
+        <td class="alt-cond">Límite de crédito excedido (código 61)</td>
+        <td>Se muestra "Límite de crédito excedido". El sistema ofrece procesar un monto menor si el comercio acepta pagos parciales. El cliente puede contactar a su banco para solicitar extensión temporal de límite.</td>
+      </tr>
+      <tr>
+        <td>A4</td>
+        <td class="alt-cond">Restricción geográfica / transacción sospechosa (código 62, 63)</td>
+        <td>El sistema bloquea la transacción y envía alerta de posible fraude al cliente vía SMS/correo electrónico. El tarjetahabiente debe validar la compra con el banco para desbloquear la tarjeta.</td>
+      </tr>
+      <tr>
+        <td>A5</td>
+        <td class="alt-cond">Tiempo de respuesta agotado (Timeout)</td>
+        <td>Si no hay respuesta del banco emisor en el tiempo máximo configurado (ej. 30 s), el SPP declina la transacción por precaución, registra el evento como "Timeout" y notifica al comercio para reintentar o usar medio alternativo.</td>
+      </tr>
+      <tr>
+        <td>A6</td>
+        <td class="alt-cond">Falla de comunicación en la red de pagos</td>
+        <td>Si la red de pagos no está disponible, el terminal POS intenta hasta 3 reconexiones. Si persiste la falla, se muestra "Servicio no disponible temporalmente" y se registra incidencia para el equipo de TI.</td>
+      </tr>
+      <tr>
+        <td>A7</td>
+        <td class="alt-cond">Cliente solicita contracargo (disputa)</td>
+        <td>Si el cliente considera que el rechazo fue un error del banco, puede iniciar un proceso de disputa/contracargo contactando al banco emisor. El SPP registra la solicitud y la traslada al módulo de gestión de disputas (UC-012).</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- ── 8. Relaciones ── -->
+  <div style="height:14px"></div>
+  <div class="section-label">8 · Relaciones entre casos de uso</div>
+  <div class="grid-3">
+    <div class="field">
+      <label>«include» — Siempre incluye</label>
+      <div class="val">
+        <span class="rel-pill">UC-001 Autenticar tarjeta</span>
+        <span class="rel-pill">UC-003 Registrar log de auditoría</span>
+        <span class="rel-pill">UC-004 Generar comprobante</span>
+      </div>
+    </div>
+    <div class="field">
+      <label>«extend» — Extiende condicionalmente</label>
+      <div class="val">
+        <span class="rel-pill ext">UC-008 Alertar área de fraude</span>
+        <span class="rel-pill ext">UC-010 Bloquear tarjeta</span>
+        <span class="rel-pill ext">UC-012 Gestionar disputa</span>
+      </div>
+    </div>
+    <div class="field">
+      <label>Generalización / Herencia</label>
+      <div class="val">
+        <span class="rel-pill">UC-002 Procesar transacción</span>
+        <span style="font-size:.8rem;color:var(--ink-soft);display:block;margin-top:4px;">(Este CU es una especialización del flujo general de transacción)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 9. Requerimientos especiales ── -->
+  <div class="section-label">9 · Requerimientos especiales y suposiciones</div>
+  <div class="grid-2">
+    <div class="field">
+      <label>Requerimientos no funcionales</label>
+      <div class="val multi">
+        <strong>Rendimiento:</strong> La respuesta de rechazo debe llegar al terminal POS en ≤ 5 segundos desde el envío al banco emisor.<br/>
+        <strong>Disponibilidad:</strong> El SPP debe estar disponible 99.9 % del tiempo (SLA).<br/>
+        <strong>Seguridad:</strong> Todos los datos de tarjeta deben transmitirse bajo cifrado TLS 1.3 y cumplir PCI-DSS v4.<br/>
+        <strong>Auditoría:</strong> Cada rechazo debe quedar registrado con trazabilidad completa por mínimo 5 años.
+      </div>
+    </div>
+    <div class="field">
+      <label>Suposiciones y restricciones</label>
+      <div class="val multi">
+        1. La red de pagos (VISA / Mastercard) opera con disponibilidad ≥ 99.5 %.<br/>
+        2. El banco emisor responde dentro del tiempo de espera configurado (30 s).<br/>
+        3. El terminal POS del comercio está certificado y actualizado.<br/>
+        4. El cliente ha sido notificado previamente sobre las políticas de rechazo al contratar la tarjeta.<br/>
+        5. El sistema no almacena el número completo de tarjeta (PAN); solo el token enmascarado.
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 10. Notas ── -->
+  <div class="section-label">10 · Notas y observaciones adicionales</div>
+  <div class="full">
+    <div class="info-box">
+      <strong>Cuestión pendiente:</strong> Definir el umbral exacto de rechazos repetidos que activa la alerta automática de fraude (actualmente en discusión entre el área de Riesgo y TI). Se evalúan valores de 3 a 5 intentos fallidos en ventanas de 30–60 minutos.<br/><br/>
+      <strong>Referencia normativa:</strong> Este caso de uso debe cumplir con las regulaciones de la Superintendencia de Bancos (SIB) locales, las normas PCI-DSS v4.0, y los manuales operativos de VISA Core Rules y Mastercard Rules.<br/><br/>
+      <strong>Prioridad de implementación:</strong> Alta — impacta directamente la experiencia del cliente y los ingresos del comercio afiliado.
+    </div>
+  </div>
+
+  <!-- ── Firmas ── -->
+  <div class="sig-row">
+    <div class="sig-block">
+      <div class="sig-line"></div>
+      <div class="sig-label">Analista de Sistemas</div>
+    </div>
+    <div class="sig-block">
+      <div class="sig-line"></div>
+      <div class="sig-label">Revisor / Supervisor</div>
+    </div>
+    <div class="sig-block">
+      <div class="sig-line"></div>
+      <div class="sig-label">Aprobado por</div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="doc-footer">
+    <span>Kendall, K. &amp; Kendall, J. (2011). <em>Análisis y Diseño de Sistemas</em>. Pearson Educación de México, S.A. de C.V.</span>
+    <span id="footer-date"></span>
+  </div>
+
+</div><!-- /doc -->
+
+<script>
+  const now   = new Date();
+  const fmt   = d => d.toLocaleDateString('es-GT', {year:'numeric', month:'long', day:'numeric'});
+  const fmtSh = d => d.toLocaleDateString('es-GT', {year:'numeric', month:'short', day:'numeric'});
+
+  document.getElementById('hdr-date').textContent    = fmtSh(now);
+  document.getElementById('f-creacion').textContent  = fmt(now);
+  document.getElementById('f-revision').textContent  = fmt(now);
+  document.getElementById('footer-date').textContent = 'Generado: ' + fmt(now);
+
+  document.getElementById('btn-pdf').addEventListener('click', () => window.print());
+
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    if (confirm('¿Abrir la plantilla en blanco para un nuevo caso de uso?')) {
+      window.location.href = 'caso_de_uso_kendall.html';
+    }
+  });
+</script>
+</body>
+</html>
